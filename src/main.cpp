@@ -1,6 +1,8 @@
+
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -11,12 +13,19 @@ namespace dyn {
     enum Mode { Cube, Ship, Ball, Ufo, Wave, Robot, Spider, Swing, Count };
     constexpr const char* NAMES[Count] = {"Cube", "Ship", "Ball", "UFO", "Wave", "Robot", "Spider", "Swing"};
 
-    inline std::string key(int m) { return std::string("window-") + NAMES[m]; }
-    inline double get(int m) { return Mod::get()->getSavedValue<double>(key(m), 4.0); }
-    inline void set(int m, double v) { Mod::get()->setSavedValue<double>(key(m), v); }
     inline bool enabled() { return Mod::get()->getSettingValue<bool>("enabled"); }
+    inline bool superOn() { return Mod::get()->getSettingValue<bool>("super-dynamic"); }
     inline bool showUI() { return Mod::get()->getSettingValue<bool>("show-ui"); }
     inline std::string unit() { return Mod::get()->getSettingValue<std::string>("unit"); }
+
+    inline std::string key(int m, bool sup) {
+        return std::string(sup ? "super-window-" : "window-") + NAMES[m];
+    }
+    inline double get(int m, bool sup) { return Mod::get()->getSavedValue<double>(key(m, sup), 4.0); }
+    inline void set(int m, bool sup, double v) { Mod::get()->setSavedValue<double>(key(m, sup), v); }
+    inline double getCur(int m) { return get(m, superOn()); }
+    inline void setCur(int m, double v) { set(m, superOn(), v); }
+
     inline double toSeconds(double v) { return unit() == "Frames" ? v / 60.0 : v / 240.0; }
 
     inline int modeOf(PlayerObject* p) {
@@ -40,11 +49,12 @@ namespace dyn {
     }
 
     struct Slot {
-        bool held = false;
-        bool active = false;
-        bool releasePending = false;
-        bool releaseNext = false;
-        double remaining = 0;
+        bool held = false;           // physical button state
+        bool active = false;         // buffered click waiting
+        bool suppressed = false;     // press was NOT sent to the game yet (super mode)
+        bool releasePending = false; // release deferred
+        bool releaseNext = false;    // release on next tick
+        double remaining = 0;        // seconds left in window
     };
     inline Slot slots[2];
 }
@@ -58,20 +68,29 @@ class $modify(DynGameLayer, GJBaseGameLayer) {
         auto& s = dyn::slots[isPlayer1 ? 0 : 1];
         if (!p) return GJBaseGameLayer::handleButton(down, button, isPlayer1);
 
+        int mode = dyn::modeOf(p);
+        bool ground = dyn::groundMode(mode);
         s.held = down;
+
         if (down) {
-            GJBaseGameLayer::handleButton(true, button, isPlayer1);
-            if (!dyn::eligible(p)) {
-                s.active = true;
-                s.releasePending = false;
-                s.remaining = dyn::toSeconds(dyn::get(dyn::modeOf(p)));
-            } else {
-                s.active = false;
+            if (dyn::eligible(p)) {
+                s = {};
+                s.held = true;
+                return GJBaseGameLayer::handleButton(true, button, isPlayer1);
             }
+            bool sup = dyn::superOn() && ground;
+            s.active = true;
+            s.suppressed = sup;
+            s.releasePending = false;
+            s.releaseNext = false;
+            s.remaining = dyn::toSeconds(dyn::getCur(mode));
+            if (!sup) GJBaseGameLayer::handleButton(true, button, isPlayer1);
             return;
         }
-        if (s.active && dyn::groundMode(dyn::modeOf(p))) {
-            s.releasePending = true;
+
+        // release
+        if (s.active && ground) {
+            s.releasePending = true; // keep the click alive until it fires
             return;
         }
         GJBaseGameLayer::handleButton(false, button, isPlayer1);
@@ -79,7 +98,7 @@ class $modify(DynGameLayer, GJBaseGameLayer) {
 
     void processCommands(float dt, bool isHalfTick, bool isLastTick) {
         if (PlayLayer::get() && dyn::enabled()) {
-            if (dt <= 0.f) dt = 1.f / 240.f;
+            float step = (dt <= 0.f) ? (1.f / 240.f) : std::min(dt, 1.f / 240.f);
             for (int i = 0; i < 2; i++) {
                 auto* p = i == 0 ? m_player1 : m_player2;
                 auto& s = dyn::slots[i];
@@ -93,20 +112,28 @@ class $modify(DynGameLayer, GJBaseGameLayer) {
                 if (!s.active) continue;
 
                 if (dyn::eligible(p)) {
-                    GJBaseGameLayer::handleButton(false, 1, p1);
+                    // fire at the first valid moment
+                    if (!s.suppressed) GJBaseGameLayer::handleButton(false, 1, p1);
                     GJBaseGameLayer::handleButton(true, 1, p1);
                     s.active = false;
                     if (s.releasePending || !s.held) s.releaseNext = true;
                     s.releasePending = false;
+                    s.suppressed = false;
                     continue;
                 }
-                s.remaining -= dt;
+
+                s.remaining -= step;
                 if (s.remaining <= 0) {
-                    s.active = false;
-                    if (s.releasePending) {
-                        s.releasePending = false;
+                    // window expired
+                    if (s.suppressed) {
+                        // restore normal hold behaviour if still holding
+                        if (s.held && !s.releasePending) GJBaseGameLayer::handleButton(true, 1, p1);
+                    } else if (s.releasePending) {
                         GJBaseGameLayer::handleButton(false, 1, p1);
                     }
+                    s.active = false;
+                    s.suppressed = false;
+                    s.releasePending = false;
                 }
             }
         } else {
@@ -134,7 +161,7 @@ protected:
         this->addChild(dim);
 
         auto bg = CCScale9Sprite::create("GJ_square01.png");
-        bg->setContentSize({400.f, 290.f});
+        bg->setContentSize({400.f, 310.f});
         bg->setPosition(win / 2);
         this->addChild(bg);
 
@@ -152,7 +179,7 @@ protected:
             return l;
         };
 
-        addLabel("Dynamic Click Saver", {0, 125}, 0.7f);
+        addLabel("Dynamic Click Saver", {0, 135}, 0.7f);
 
         auto makeToggle = [&](int tag, bool on, CCPoint pos, char const* text) {
             auto t = CCMenuItemToggler::createWithStandardSprites(this, menu_selector(DynamicPanel::onToggle), 0.6f);
@@ -162,22 +189,22 @@ protected:
             m_menu->addChild(t);
             addLabel(text, pos + CCPoint{18, 0}, 0.4f, {0.f, 0.5f});
         };
-        makeToggle(1, dyn::enabled(), {-185, 92}, "Enabled");
-        makeToggle(2, dyn::showUI(), {-40, 92}, "Show button in pause menu");
+        makeToggle(1, dyn::enabled(), {-185, 108}, "Enabled");
+        makeToggle(2, dyn::showUI(), {-40, 108}, "Show button in pause menu");
+        makeToggle(3, dyn::superOn(), {-185, 82}, "Super Dynamic (more precise, 1-20 ticks)");
 
         auto unitSpr = ButtonSprite::create("Unit", 60, true, "bigFont.fnt", "GJ_button_04.png", 30.f, 0.6f);
         auto unitBtn = CCMenuItemSpriteExtra::create(unitSpr, this, menu_selector(DynamicPanel::onUnit));
-        unitBtn->setPosition({-60, 58});
+        unitBtn->setPosition({-60, 54});
         m_menu->addChild(unitBtn);
-        m_unitLabel = addLabel("", {40, 58}, 0.45f, {0.f, 0.5f});
+        m_unitLabel = addLabel("", {40, 54}, 0.45f, {0.f, 0.5f});
 
-        m_header = addLabel("", {0, 30}, 0.45f);
-        this->refreshTexts();
+        m_header = addLabel("", {0, 26}, 0.42f);
 
         for (int m = 0; m < dyn::Count; m++) {
             int col = m % 2, row = m / 2;
             float cx = col == 0 ? -95.f : 95.f;
-            float y = 2.f - row * 36.f;
+            float y = -4.f - row * 34.f;
             addLabel(dyn::NAMES[m], {cx - 88, y}, 0.5f, {0.f, 0.5f});
 
             auto l = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
@@ -197,31 +224,40 @@ protected:
 
             m_values[m] = addLabel("", {cx + 35, y}, 0.5f);
         }
-        this->refreshValues();
 
         auto okSpr = ButtonSprite::create("OK");
         auto okBtn = CCMenuItemSpriteExtra::create(okSpr, this, menu_selector(DynamicPanel::onClose));
-        okBtn->setPosition({0, -122});
+        okBtn->setPosition({0, -128});
         m_menu->addChild(okBtn);
+
+        this->refreshTexts();
+        this->refreshValues();
         return true;
     }
 
     void refreshTexts() {
         auto u = dyn::unit();
         m_unitLabel->setString(fmt::format("Current: {}", u).c_str());
-        m_header->setString(fmt::format("Save window per gamemode ({})", u).c_str());
+        m_header->setString(fmt::format("Save window per gamemode ({}, {})",
+            u, dyn::superOn() ? "Super 1-20" : "Normal").c_str());
     }
     void refreshValues() {
         for (int m = 0; m < dyn::Count; m++) {
-            m_values[m]->setString(fmt::format("{}", dyn::get(m)).c_str());
+            m_values[m]->setString(fmt::format("{}", dyn::getCur(m)).c_str());
         }
     }
 
     void onToggle(CCObject* s) {
         auto t = static_cast<CCMenuItemToggler*>(s);
         bool newValue = !t->isToggled();
-        if (t->getTag() == 1) Mod::get()->setSettingValue<bool>("enabled", newValue);
-        else Mod::get()->setSettingValue<bool>("show-ui", newValue);
+        int tag = t->getTag();
+        if (tag == 1) Mod::get()->setSettingValue<bool>("enabled", newValue);
+        else if (tag == 2) Mod::get()->setSettingValue<bool>("show-ui", newValue);
+        else {
+            Mod::get()->setSettingValue<bool>("super-dynamic", newValue);
+            this->refreshTexts();
+            this->refreshValues();
+        }
     }
     void onUnit(CCObject*) {
         Mod::get()->setSettingValue<std::string>("unit", dyn::unit() == "Ticks" ? "Frames" : "Ticks");
@@ -231,15 +267,21 @@ protected:
         int tag = static_cast<CCNode*>(s)->getTag();
         int mode = tag / 2;
         int dir = (tag % 2) ? 1 : -1;
-        double cur = dyn::get(mode);
-        int idx = 0;
-        double best = 1e9;
-        for (int i = 0; i < (int)dyn::PRESETS.size(); i++) {
-            double d = std::abs(dyn::PRESETS[i] - cur);
-            if (d < best) { best = d; idx = i; }
+        double cur = dyn::getCur(mode);
+
+        if (dyn::superOn()) {
+            int v = std::clamp((int)std::round(cur) + dir, 1, 20);
+            dyn::setCur(mode, (double)v);
+        } else {
+            int idx = 0;
+            double best = 1e9;
+            for (int i = 0; i < (int)dyn::PRESETS.size(); i++) {
+                double d = std::abs(dyn::PRESETS[i] - cur);
+                if (d < best) { best = d; idx = i; }
+            }
+            idx = std::clamp(idx + dir, 0, (int)dyn::PRESETS.size() - 1);
+            dyn::setCur(mode, dyn::PRESETS[idx]);
         }
-        idx = std::clamp(idx + dir, 0, (int)dyn::PRESETS.size() - 1);
-        dyn::set(mode, dyn::PRESETS[idx]);
         this->refreshValues();
     }
     void onClose(CCObject*) { this->removeFromParentAndCleanup(true); }
