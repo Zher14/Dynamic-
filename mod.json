@@ -1,0 +1,36 @@
+{
+	"geode": "6.0.0",
+	"gd": {
+		"win": "2.2091",
+		"android32": "2.2091",
+		"android64": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "user.dynamic-click-saver",
+	"name": "Dynamic Click Saver",
+	"version": "v1.0.0",
+	"developer": "You",
+	"description": "Saves early clicks (input buffer) with a configurable window per gamemode.",
+	"settings": {
+		"enabled": {
+			"type": "bool",
+			"name": "Enabled",
+			"description": "Master switch for Dynamic.",
+			"default": true
+		},
+		"show-ui": {
+			"type": "bool",
+			"name": "Show button in pause menu",
+			"description": "Shows the Dynamic settings button in the pause menu.",
+			"default": true
+		},
+		"unit": {
+			"type": "string",
+			"name": "Unit",
+			"description": "Ticks = 1/240 s. Frames = 1/60 s.",
+			"default": "Ticks",
+			"one-of": ["Ticks", "Frames"]
+		}
+	}
+}
