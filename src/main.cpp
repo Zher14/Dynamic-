@@ -77,7 +77,7 @@ class $modify(DynGameLayer, GJBaseGameLayer) {
         GJBaseGameLayer::handleButton(false, button, isPlayer1);
     }
 
-    void processCommands(float dt) {
+    void processCommands(float dt, bool isHalfTick, bool isLastTick) {
         if (PlayLayer::get() && dyn::enabled()) {
             if (dt <= 0.f) dt = 1.f / 240.f;
             for (int i = 0; i < 2; i++) {
@@ -113,7 +113,7 @@ class $modify(DynGameLayer, GJBaseGameLayer) {
             dyn::slots[0] = {};
             dyn::slots[1] = {};
         }
-        GJBaseGameLayer::processCommands(dt);
+        GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
     }
 };
 
