@@ -8,15 +8,21 @@
 	},
 	"id": "user.dynamic-click-saver",
 	"name": "Dynamic Click Saver",
-	"version": "v1.0.0",
+	"version": "v1.1.0",
 	"developer": "You",
-	"description": "Saves early clicks (input buffer) with a configurable window per gamemode.",
+	"description": "Saves early clicks (input buffer) with a configurable window per gamemode. Includes Super Dynamic.",
 	"settings": {
 		"enabled": {
 			"type": "bool",
 			"name": "Enabled",
 			"description": "Master switch for Dynamic.",
 			"default": true
+		},
+		"super-dynamic": {
+			"type": "bool",
+			"name": "Super Dynamic",
+			"description": "More precise buffer with a 1-20 tick window per gamemode.",
+			"default": false
 		},
 		"show-ui": {
 			"type": "bool",
