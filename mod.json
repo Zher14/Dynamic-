@@ -1,5 +1,5 @@
 {
-	"geode": "6.0.0",
+	"geode": "6.1.0",
 	"gd": {
 		"win": "2.2091",
 		"android32": "2.2091",
@@ -8,9 +8,9 @@
 		"ios": "2.2091"
 	},
 	"id": "user.dynamic-click-saver",
-	"name": "dynamic",
+	"name": "Dynamic Click Saver",
 	"version": "v1.0.0",
-	"developer": "zher14",
+	"developer": "You",
 	"description": "Saves early clicks (input buffer) with a configurable window per gamemode.",
 	"settings": {
 		"enabled": {
