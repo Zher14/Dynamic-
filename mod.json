@@ -8,9 +8,9 @@
 	},
 	"id": "user.dynamic-click-saver",
 	"name": "Dynamic Click Saver",
-	"version": "v1.1.0",
+	"version": "v1.4.0",
 	"developer": "You",
-	"description": "Saves early clicks (input buffer) with a configurable window per gamemode. Includes Super Dynamic.",
+	"description": "Input buffer with per-gamemode windows, Super Dynamic and full click delay control.",
 	"settings": {
 		"enabled": {
 			"type": "bool",
@@ -26,9 +26,72 @@
 		},
 		"show-ui": {
 			"type": "bool",
-			"name": "Show button in pause menu",
+			"name": "Show pause button",
 			"description": "Shows the Dynamic settings button in the pause menu.",
 			"default": true
+		},
+		"practice-only": {
+			"type": "bool",
+			"name": "Practice mode only",
+			"description": "Only buffer clicks while in practice mode.",
+			"default": false
+		},
+		"buffer-ground": {
+			"type": "bool",
+			"name": "Buffer ground clicks",
+			"description": "Save clicks that are waiting for the ground.",
+			"default": true
+		},
+		"buffer-rings": {
+			"type": "bool",
+			"name": "Buffer orbs / rings",
+			"description": "Save clicks that are waiting for an orb or ring.",
+			"default": true
+		},
+		"keep-hold": {
+			"type": "bool",
+			"name": "Hold after window",
+			"description": "If you are still holding when the window ends, the click is sent normally.",
+			"default": true
+		},
+		"player2": {
+			"type": "bool",
+			"name": "Apply to Player 2",
+			"description": "Also buffer clicks for player 2 (dual mode).",
+			"default": true
+		},
+		"show-counter": {
+			"type": "bool",
+			"name": "Saved clicks counter",
+			"description": "Shows how many clicks were saved this attempt (takes effect on next level start).",
+			"default": false
+		},
+		"recheck": {
+			"type": "bool",
+			"name": "Re-check ready after delay",
+			"description": "After the delay, only fire if the click is still valid. Otherwise keep waiting inside the window.",
+			"default": true
+		},
+		"link-release": {
+			"type": "bool",
+			"name": "Link release to press",
+			"description": "All clicks mode: releases use the same delay as the press, so click length never changes.",
+			"default": true
+		},
+		"delay-mode": {
+			"type": "string",
+			"name": "Delay mode",
+			"description": "Off: no delay. Saved only: delay saved clicks once they are valid. All clicks: delay every click.",
+			"default": "All clicks",
+			"one-of": ["Off", "Saved only", "All clicks"]
+		},
+		"tap-length": {
+			"type": "int",
+			"name": "Tap length (ticks)",
+			"description": "Minimum time a fired saved click stays pressed.",
+			"default": 1,
+			"min": 1,
+			"max": 10
 		},
 		"unit": {
 			"type": "string",
