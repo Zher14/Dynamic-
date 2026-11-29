@@ -8,9 +8,9 @@
 		"ios": "2.2091"
 	},
 	"id": "user.dynamic-click-saver",
-	"name": "Dynamic Click Saver",
+	"name": "dynamic",
 	"version": "v1.0.0",
-	"developer": "You",
+	"developer": "zher14",
 	"description": "Saves early clicks (input buffer) with a configurable window per gamemode.",
 	"settings": {
 		"enabled": {
